@@ -1,0 +1,382 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>从零实现，再让它活起来 · 深度学习课程作业</title>
+<meta name="description" content="手写 MLP、CNN、ResNet 与注意力机制，并把训练过程搬进浏览器：拖动滑块，看决策边界实时生长。">
+<meta name="theme-color" content="#05060a">
+<link rel="stylesheet" href="assets/css/style.css">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='6' fill='%2343e5ff'/%3E%3Ccircle cx='16' cy='16' r='13' fill='none' stroke='%238b5cf6' stroke-width='1.5' opacity='.7'/%3E%3C/svg%3E">
+<noscript><style>.reveal{opacity:1;transform:none}.reveal-mask{transform:none}</style></noscript>
+</head>
+<body>
+
+<div class="grain" aria-hidden="true"></div>
+<div class="cursor-glow" aria-hidden="true"></div>
+<div class="scroll-progress" aria-hidden="true"><span></span></div>
+
+<header class="nav">
+  <a class="nav__brand" href="#top">
+    <span class="nav__dot"></span>
+    <span>from scratch</span>
+  </a>
+  <nav class="nav__links" aria-label="页面导航">
+    <a href="#models">模型</a>
+    <a href="#lab">实验室</a>
+    <a href="#results">实验记录</a>
+    <a href="#stack">技术栈</a>
+  </nav>
+  <a class="nav__cta" href="#lab">开始训练</a>
+</header>
+
+<main id="top">
+
+  <!-- ============================================================ HERO -->
+  <section class="hero" id="hero">
+    <canvas id="stage" class="hero__canvas" aria-hidden="true"></canvas>
+    <div class="hero__scrim" aria-hidden="true"></div>
+    <div class="hero__vignette" aria-hidden="true"></div>
+
+    <div class="hero__inner">
+      <p class="eyebrow reveal" data-delay="0">
+        西南财经大学 · 统计与数据科学学院 · 深度学习课程作业
+      </p>
+
+      <h1 class="hero__title">
+        <span class="line"><span class="reveal-mask" data-delay="1">从零实现，</span></span>
+        <span class="line"><span class="reveal-mask grad" data-delay="2">再让它活起来。</span></span>
+      </h1>
+
+      <p class="hero__sub reveal" data-delay="3">
+        不用 <code>nn.Sequential</code> 堆模型：权重从 <code>torch.randn</code> 开始手动初始化，
+        前向的每一次矩阵乘法、每一层卷积都自己写，只把反向传播交给 autograd。
+        然后我把训练过程搬进浏览器——拖动滑块，看决策边界在眼前一点点长出来。
+      </p>
+
+      <div class="hero__actions reveal" data-delay="4">
+        <a class="btn btn--primary" href="#lab">
+          进入实时实验室
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h13M13 6l6 6-6 6"/></svg>
+        </a>
+        <a class="btn btn--ghost" href="#models">看看写了什么</a>
+      </div>
+
+      <dl class="hero__stats reveal" data-delay="5">
+        <div><dt>手写模型</dt><dd><b data-count="4">0</b></dd></div>
+        <div><dt>MLP 参数</dt><dd><b data-count="535818">0</b></dd></div>
+        <div><dt>运行时依赖</dt><dd><b data-count="0">0</b></dd></div>
+        <div><dt>纯前端</dt><dd><b data-count="100">0</b><i>%</i></dd></div>
+      </dl>
+    </div>
+
+    <div class="hero__scroll" aria-hidden="true">
+      <span>scroll</span>
+      <i></i>
+    </div>
+  </section>
+
+  <!-- ============================================================ MODELS -->
+  <section class="section" id="models">
+    <div class="section__head">
+      <p class="kicker"><span>01</span> 手写模型</p>
+      <h2 class="section__title reveal">四个模型，<br>每一层都自己写</h2>
+      <p class="section__lead reveal">
+        权重从 <code>torch.randn</code> 手动初始化，<code>relu</code> 与 <code>corr2d</code> 一行行写出来，
+        反向传播才交给 autograd。下面每一张卡片都能展开看真实实现。
+      </p>
+    </div>
+
+    <div class="models" role="list">
+
+      <article class="card reveal" role="listitem">
+        <div class="card__glow" aria-hidden="true"></div>
+        <header class="card__head">
+          <span class="card__idx">01</span>
+          <h3>MLP</h3>
+          <p class="card__meta">784 → 512 → 256 → 10 · 535,818 参数</p>
+        </header>
+        <p class="card__desc">全部权重用 <code>nn.Parameter</code> 手工创建，前向只是三次矩阵乘法；反向交给 autograd，但每个张量的形状是自己定的。</p>
+        <div class="card__viz" data-viz="mlp" aria-hidden="true"></div>
+        <button class="card__toggle" type="button" aria-expanded="false">查看实现</button>
+        <pre class="card__code" hidden><code><span class="c-key">def</span> net(X):
+    H1 = relu(X.<span class="c-fn">reshape</span>(-<span class="c-num">1</span>, <span class="c-num">784</span>) @ w1 + b1)
+    H2 = relu(H1 @ w2 + b2)
+    <span class="c-key">return</span> H2 @ w3 + b3</code></pre>
+      </article>
+
+      <article class="card reveal" role="listitem">
+        <div class="card__glow" aria-hidden="true"></div>
+        <header class="card__head">
+          <span class="card__idx">02</span>
+          <h3>CNN</h3>
+          <p class="card__meta">互相关 · 6→16 通道 · 61,706 参数</p>
+        </header>
+        <p class="card__desc">先用四重循环写 <code>corr2d</code>，再包成 <code>Conv2D</code>，让卷积核真的在图像上滑过去。</p>
+        <div class="card__viz" data-viz="cnn" aria-hidden="true"></div>
+        <button class="card__toggle" type="button" aria-expanded="false">查看实现</button>
+        <pre class="card__code" hidden><code><span class="c-key">def</span> <span class="c-fn">corr2d</span>(X, K):
+    h, w = K.shape
+    Y = torch.<span class="c-fn">zeros</span>((X.shape[<span class="c-num">0</span>]-h+<span class="c-num">1</span>, X.shape[<span class="c-num">1</span>]-w+<span class="c-num">1</span>))
+    <span class="c-key">for</span> i <span class="c-key">in</span> <span class="c-fn">range</span>(Y.shape[<span class="c-num">0</span>]):
+        <span class="c-key">for</span> j <span class="c-key">in</span> <span class="c-fn">range</span>(Y.shape[<span class="c-num">1</span>]):
+            Y[i, j] = (X[i:i+h, j:j+w] * K).<span class="c-fn">sum</span>()
+    <span class="c-key">return</span> Y</code></pre>
+      </article>
+
+      <article class="card reveal" role="listitem">
+        <div class="card__glow" aria-hidden="true"></div>
+        <header class="card__head">
+          <span class="card__idx">03</span>
+          <h3>ResNet</h3>
+          <p class="card__meta">残差块 · 1×1 卷积升维 · ≈ 11.2 M 参数</p>
+        </header>
+        <p class="card__desc">把 <code>Y += X</code> 写出来的那一刻，梯度终于能穿过 18 层回到输入。</p>
+        <div class="card__viz" data-viz="resnet" aria-hidden="true"></div>
+        <button class="card__toggle" type="button" aria-expanded="false">查看实现</button>
+        <pre class="card__code" hidden><code><span class="c-key">def</span> <span class="c-fn">forward</span>(self, X):
+    Y = F.<span class="c-fn">relu</span>(self.<span class="c-fn">bn1</span>(self.<span class="c-fn">conv1</span>(X)))
+    Y = self.<span class="c-fn">bn2</span>(self.<span class="c-fn">conv2</span>(Y))
+    X = self.<span class="c-fn">conv3</span>(X) <span class="c-key">if</span> self.conv3 <span class="c-key">else</span> X
+    <span class="c-key">return</span> F.<span class="c-fn">relu</span>(Y + X)   <span class="c-cm"># 就是这一行</span></code></pre>
+      </article>
+
+      <article class="card reveal" role="listitem">
+        <div class="card__glow" aria-hidden="true"></div>
+        <header class="card__head">
+          <span class="card__idx">04</span>
+          <h3>Attention</h3>
+          <p class="card__meta">masked softmax · 加性打分 · 3 个线性层</p>
+        </header>
+        <p class="card__desc">先写 <code>masked_softmax</code>，再把 query 与 key 相加、过 tanh、打分、归一化。</p>
+        <div class="card__viz" data-viz="attention" aria-hidden="true"></div>
+        <button class="card__toggle" type="button" aria-expanded="false">查看实现</button>
+        <pre class="card__code" hidden><code>scores = self.<span class="c-fn">w_V</span>(torch.<span class="c-fn">tanh</span>(
+    queries.<span class="c-fn">unsqueeze</span>(<span class="c-num">2</span>) + keys.<span class="c-fn">unsqueeze</span>(<span class="c-num">1</span>))).<span class="c-fn">squeeze</span>(-<span class="c-num">1</span>)
+self.attention_weights = nn.<span class="c-fn">Softmax</span>(dim=-<span class="c-num">1</span>)(scores)
+<span class="c-key">return</span> torch.<span class="c-fn">bmm</span>(self.attention_weights, values)</code></pre>
+      </article>
+
+    </div>
+  </section>
+
+  <!-- ============================================================ LAB -->
+  <section class="section section--lab" id="lab">
+    <div class="section__head">
+      <p class="kicker"><span>02</span> 实时训练实验室</p>
+      <h2 class="section__title reveal">它现在就<br>在训练。</h2>
+      <p class="section__lead reveal">
+        下面这个小网络完全跑在你的浏览器里：没有后端、没有 GPU、没有 TensorFlow.js。
+        和前向反向一样，训练循环也是手写的。
+      </p>
+    </div>
+
+    <div class="lab">
+      <div class="lab__stage-wrap">
+        <div class="lab__stage">
+          <canvas id="lab-canvas" width="720" height="560"></canvas>
+          <div class="lab__hud">
+            <div><span>epoch</span><b id="hud-epoch">0</b></div>
+            <div><span>loss</span><b id="hud-loss">–</b></div>
+            <div><span>acc</span><b id="hud-acc">–</b></div>
+          </div>
+          <div class="lab__legend">
+            <span><i class="dot dot--a"></i>类别 0</span>
+            <span><i class="dot dot--b"></i>类别 1</span>
+            <span class="lab__hint">拖动滑块，边界会重画</span>
+          </div>
+        </div>
+      </div>
+
+      <aside class="lab__panel">
+        <div class="field">
+          <span class="field__label">数据集</span>
+          <div class="seg" role="group" aria-label="选择数据集">
+            <button type="button" class="is-active" data-dataset="moons">双月</button>
+            <button type="button" data-dataset="circles">同心圆</button>
+            <button type="button" data-dataset="spiral">螺旋</button>
+            <button type="button" data-dataset="xor">异或</button>
+          </div>
+        </div>
+
+        <div class="field">
+          <span class="field__label">激活函数</span>
+          <div class="seg" role="group" aria-label="选择激活函数">
+            <button type="button" class="is-active" data-act="tanh">tanh</button>
+            <button type="button" data-act="relu">ReLU</button>
+            <button type="button" data-act="linear">线性</button>
+          </div>
+          <p class="field__note" id="act-note">tanh：能弯出漂亮的曲线。试试切成「线性」，边界会退化成一条直线。</p>
+        </div>
+
+        <div class="field">
+          <label class="field__label" for="lr">学习率 <b id="lr-val">0.35</b></label>
+          <input id="lr" class="range" type="range" min="0" max="100" value="80">
+        </div>
+
+        <div class="field">
+          <label class="field__label" for="hidden">隐藏层宽度 <b id="hidden-val">8</b></label>
+          <input id="hidden" class="range" type="range" min="0" max="100" value="33">
+        </div>
+
+        <div class="lab__actions">
+          <button class="btn btn--primary btn--sm" id="lab-toggle" type="button">暂停</button>
+          <button class="btn btn--ghost btn--sm" id="lab-reset" type="button">重置</button>
+        </div>
+
+        <div class="lab__chart">
+          <div class="lab__chart-head"><span>训练损失</span><span id="lab-steps">0 steps</span></div>
+          <canvas id="loss-canvas" width="440" height="150"></canvas>
+        </div>
+
+        <p class="lab__foot">
+          网络结构 <code>2 → <span id="arch">8 → 8</span> → 1</code>，Sigmoid 输出 + 二元交叉熵，SGD + 动量，每步 40 个样本。
+        </p>
+      </aside>
+    </div>
+  </section>
+
+  <!-- ============================================================ RESULTS -->
+  <section class="section" id="results">
+    <div class="section__head">
+      <p class="kicker"><span>03</span> 真实实验记录</p>
+      <h2 class="section__title reveal">这些数字<br>不是示意图</h2>
+      <p class="section__lead reveal">
+        由 <code>MLP_practice.py</code> 与一个 LeNet 风格基线在 FashionMNIST 上跑出来，
+        训练曲线、混淆矩阵、样例预测全部来自一次真实运行。
+      </p>
+    </div>
+
+    <div class="results" id="results-root" data-state="loading">
+      <div class="results__loading" id="results-loading">
+        <span class="spinner"></span> 正在读取实验数据…
+      </div>
+
+      <div class="results__body" hidden>
+        <div class="metrics">
+          <div class="metric">
+            <span>MLP 测试准确率</span>
+            <b id="m-mlp-acc">–</b>
+            <i id="m-mlp-sub">–</i>
+          </div>
+          <div class="metric">
+            <span>CNN 测试准确率</span>
+            <b id="m-cnn-acc">–</b>
+            <i id="m-cnn-sub">–</i>
+          </div>
+          <div class="metric">
+            <span>训练集 / 测试集</span>
+            <b>60,000<em>/</em>10,000</b>
+            <i>FashionMNIST · 灰度 28×28</i>
+          </div>
+          <div class="metric">
+            <span>单轮训练耗时</span>
+            <b id="m-time">–</b>
+            <i>CPU · 无 GPU 加速</i>
+          </div>
+        </div>
+
+        <div class="charts">
+          <figure class="chart-card">
+            <figcaption>
+              <span>测试集准确率随 epoch 变化</span>
+              <span class="chart-card__legend">
+                <i class="line line--a"></i>MLP <i class="line line--b"></i>CNN
+              </span>
+            </figcaption>
+            <canvas id="acc-chart" height="300"></canvas>
+          </figure>
+
+          <figure class="chart-card">
+            <figcaption><span>混淆矩阵（MLP）</span><span class="muted">行=真实，列=预测</span></figcaption>
+            <div class="confusion" id="confusion" role="img" aria-label="10x10 混淆矩阵"></div>
+          </figure>
+        </div>
+
+        <figure class="samples">
+          <figcaption>
+            <span>测试集样例预测</span>
+            <span class="muted">红色 = 预测错误</span>
+          </figcaption>
+          <div class="samples__grid" id="samples"></div>
+        </figure>
+
+        <figure class="chart-card chart-card--wide">
+          <figcaption>
+            <span>踩坑记录：恒定的 <code>lr=0.5</code> 在第 <b id="fail-epoch">–</b> 轮发散</span>
+            <span class="chart-card__legend">
+              <i class="line line--c"></i>恒定 lr <i class="line line--a"></i>0.9 指数衰减
+            </span>
+          </figcaption>
+          <canvas id="fail-chart" height="230"></canvas>
+          <p class="chart-card__note">
+            同一份代码，只把学习率换成每轮乘 0.9 的指数衰减：训练损失从
+            <b id="fail-peak">–</b> 那条爆炸曲线，变成一条稳稳下降的线，测试准确率回到
+            <b id="fail-fixed">–</b>。这不是示意图，是两次真实运行的对比。
+          </p>
+        </figure>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============================================================ STACK -->
+  <section class="section section--stack" id="stack">
+    <div class="section__head">
+      <p class="kicker"><span>04</span> 技术栈与致谢</p>
+      <h2 class="section__title reveal">零依赖，<br>但站在巨人肩上</h2>
+      <p class="section__lead reveal">
+        页面本身是手写的 HTML / CSS / Canvas，没有一个 npm 包；
+        交互与视觉语言借鉴了下面这些开源项目。
+      </p>
+    </div>
+
+    <div class="stack">
+      <div class="stack__col">
+        <h3>本页用到的</h3>
+        <ul class="chips">
+          <li>HTML5</li><li>CSS Grid</li><li>Canvas 2D</li><li>手写 3D 投影</li>
+          <li>手写反向传播</li><li>IntersectionObserver</li><li>无构建</li>
+        </ul>
+      </div>
+      <div class="stack__col">
+        <h3>灵感来源</h3>
+        <ul class="refs">
+          <li>
+            <a href="https://github.com/tensorflow/playground" target="_blank" rel="noopener">
+              <b>TensorFlow Playground</b><span>★ 13.1k · Apache-2.0 · 决策边界实时渲染的经典范式</span>
+            </a>
+          </li>
+          <li>
+            <a href="https://github.com/poloclub/transformer-explainer" target="_blank" rel="noopener">
+              <b>Transformer Explainer</b><span>★ 9.3k · MIT · 把模型内部拆开给人看</span>
+            </a>
+          </li>
+          <li>
+            <a href="https://github.com/karpathy/convnetjs" target="_blank" rel="noopener">
+              <b>ConvNetJS</b><span>★ 11.2k · MIT · 浏览器里训练网络的最早尝试</span>
+            </a>
+          </li>
+          <li>
+            <a href="https://github.com/poloclub/cnn-explainer" target="_blank" rel="noopener">
+              <b>CNN Explainer</b><span>★ 9.1k · MIT · 卷积核滑动的可视化</span>
+            </a>
+          </li>
+        </ul>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer class="footer">
+  <div class="footer__inner">
+    <p><b>从零实现，再让它活起来。</b></p>
+    <p class="muted">西南财经大学 · 统计与数据科学学院 · 深度学习课程作业 · 2026</p>
+    <p class="muted footer__meta">手写 HTML/CSS/Canvas · 无第三方运行时 · 源码在 <code>site/</code></p>
+  </div>
+</footer>
+
+<script src="assets/js/hero.js" defer></script>
+<script src="assets/js/lab.js" defer></script>
+<script src="assets/js/main.js" defer></script>
+</body>
+</html>
